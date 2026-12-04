@@ -485,6 +485,37 @@ def seed_cache(request: SeedRequest):
     return {"message": "Cache entry seeded", "prompt": request.prompt}
 
 
+class SeedBatchRequest(BaseModel):
+    entries: list[SeedRequest]
+
+
+@app.post("/cache/seed/batch", status_code=201)
+def seed_cache_batch(request: SeedBatchRequest):
+    if not request.entries:
+        raise HTTPException(status_code=400, detail="entries must not be empty")
+    if len(request.entries) > MAX_BATCH_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail=f"entries exceeds max batch size of {MAX_BATCH_SIZE}",
+        )
+
+    # Validate the whole batch up front so a bad entry partway through a large
+    # file doesn't leave earlier entries already written and later ones not -
+    # every entry is either seeded or none are.
+    for entry in request.entries:
+        if not entry.prompt.strip():
+            raise HTTPException(status_code=400, detail="prompt must not be empty")
+        if len(entry.prompt) > MAX_PROMPT_LENGTH:
+            raise HTTPException(
+                status_code=413,
+                detail=f"prompt exceeds max length of {MAX_PROMPT_LENGTH} characters",
+            )
+
+    for entry in request.entries:
+        store_cache(entry.prompt, entry.response)
+    return {"message": "Cache entries seeded", "count": len(request.entries)}
+
+
 @app.get("/cache/entries")
 def list_cache_entries(limit: int = 20, offset: int = 0):
     from app.cache import prompt_store

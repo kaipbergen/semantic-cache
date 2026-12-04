@@ -67,6 +67,62 @@ def test_seed_cache_rejects_prompt_over_max_length(api_client):
     assert response.status_code == 413
 
 
+def test_seed_cache_batch_stores_all_entries(api_client):
+    response = api_client.post(
+        "/cache/seed/batch",
+        json={
+            "entries": [
+                {"prompt": "What is the capital of France?", "response": "Paris"},
+                {"prompt": "Explain gravity", "response": "It pulls things down"},
+            ]
+        },
+    )
+    assert response.status_code == 201
+    assert response.json() == {"message": "Cache entries seeded", "count": 2}
+
+    entries = api_client.get("/cache/entries").json()
+    assert entries["total"] == 2
+
+
+def test_seed_cache_batch_rejects_empty_entries_list(api_client):
+    response = api_client.post("/cache/seed/batch", json={"entries": []})
+    assert response.status_code == 400
+
+
+def test_seed_cache_batch_rejects_batch_over_max_size(api_client):
+    import app.main as main_module
+
+    entries = [{"prompt": f"prompt {i}", "response": f"response {i}"} for i in range(main_module.MAX_BATCH_SIZE + 1)]
+    response = api_client.post("/cache/seed/batch", json={"entries": entries})
+    assert response.status_code == 413
+
+
+def test_seed_cache_batch_rejects_entry_over_max_prompt_length(api_client):
+    import app.main as main_module
+
+    response = api_client.post(
+        "/cache/seed/batch",
+        json={"entries": [{"prompt": "a" * (main_module.MAX_PROMPT_LENGTH + 1), "response": "x"}]},
+    )
+    assert response.status_code == 413
+
+
+def test_seed_cache_batch_is_all_or_nothing_on_invalid_entry(api_client):
+    response = api_client.post(
+        "/cache/seed/batch",
+        json={
+            "entries": [
+                {"prompt": "valid prompt", "response": "valid response"},
+                {"prompt": "   ", "response": "blank prompt"},
+            ]
+        },
+    )
+    assert response.status_code == 400
+
+    entries = api_client.get("/cache/entries").json()
+    assert entries["total"] == 0
+
+
 def test_list_cache_entries_returns_seeded_prompts_with_ttl(api_client):
     api_client.post("/cache/seed", json={"prompt": "What is the capital of France?", "response": "Paris"})
     api_client.post("/cache/seed", json={"prompt": "Explain gravity", "response": "It pulls things down"})

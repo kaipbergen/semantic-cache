@@ -128,8 +128,8 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [ ] Minimal admin UI (static HTML hitting /stats and /cache endpoints)
 - [x] GET /cache/entries/{prompt_hash} to fetch a single entry's full record (Day 12, 2026-08-19)
 - [ ] POST /cache/entries/{prompt_hash}/ttl to manually extend a specific entry's TTL
-- [ ] POST /cache/seed/batch for bulk-loading many prompt/response pairs at once
-- [ ] "Forget prompt" endpoint that purges a prompt and its cached response entirely
+- [x] POST /cache/seed/batch for bulk-loading many prompt/response pairs at once (Day 18, 2026-12-04)
+- [x] "Forget prompt" endpoint that purges a prompt and its cached response entirely (Day 18, 2026-12-04)
 - [ ] Multi-tenant API keys with per-key rate limits, distinct from the global API_KEY
 - [ ] Async webhook callback option as an alternative to polling /status/{job_id}
 - [ ] Configurable eviction policy choice (LRU vs LFU) instead of LRU-only
