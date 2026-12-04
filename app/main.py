@@ -13,7 +13,15 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from app.cache import compact_index, get_stats, redis_client, search_cache, stats, store_cache
+from app.cache import (
+    compact_index,
+    forget_prompt,
+    get_stats,
+    redis_client,
+    search_cache,
+    stats,
+    store_cache,
+)
 from app.consumer import CONSUMER_GROUP_ID
 from app.kafka_client import (
     KAFKA_BOOTSTRAP_SERVERS,
@@ -549,7 +557,6 @@ def clear_cache():
 
 @app.delete("/cache/{prompt_hash}")
 def delete_cache_entry(prompt_hash: str):
-    deleted = redis_client.delete(prompt_hash)
-    if deleted:
+    if forget_prompt(prompt_hash):
         return {"message": "Deleted cache entry", "key": prompt_hash}
     raise HTTPException(status_code=404, detail="Cache entry not found")

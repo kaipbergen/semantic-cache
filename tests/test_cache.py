@@ -553,6 +553,38 @@ def test_load_index_discards_corrupted_prompt_store_file(tmp_path, monkeypatch):
     assert loaded_store == []
 
 
+def test_forget_prompt_removes_redis_entry_and_index_vector(isolated_cache):
+    cache.store_cache("prompt one", "response one")
+    cache.store_cache("prompt two", "response two")
+
+    removed = cache.forget_prompt("prompt one")
+
+    assert removed is True
+    assert cache.index.ntotal == 1
+    assert cache.prompt_store == ["prompt two"]
+    assert isolated_cache.get("prompt one") is None
+
+    result, _, reason = cache.search_cache("prompt two")
+    assert result == "response two"
+    assert reason == "hit"
+
+
+def test_forget_prompt_returns_false_for_unknown_prompt(isolated_cache):
+    assert cache.forget_prompt("never cached") is False
+
+
+def test_forget_prompt_deletes_redis_key_with_no_index_entry(isolated_cache, monkeypatch):
+    # A prompt can end up in Redis without an index entry if the write raced
+    # a reset, or was seeded directly into Redis - forget_prompt should still
+    # clean up the Redis side even though prompt_store.index() finds nothing.
+    isolated_cache.setex("orphan prompt", 3600, b'"orphan response"')
+
+    removed = cache.forget_prompt("orphan prompt")
+
+    assert removed is True
+    assert isolated_cache.get("orphan prompt") is None
+
+
 def test_compact_index_removes_expired_entries(isolated_cache):
     cache.store_cache("prompt one", "response one")
     cache.store_cache("prompt two", "response two")

@@ -119,6 +119,38 @@ def test_get_cache_entry_returns_404_for_missing_prompt(api_client):
     assert response.status_code == 404
 
 
+def test_delete_cache_entry_removes_it_from_listing_and_index(api_client, monkeypatch):
+    import urllib.parse
+
+    import app.main as main_module
+
+    monkeypatch.setattr(main_module, "RESPONSE_TIMEOUT_SECONDS", 0.05)
+
+    api_client.post("/cache/seed", json={"prompt": "What is the capital of France?", "response": "Paris"})
+    api_client.post("/cache/seed", json={"prompt": "Explain gravity", "response": "It pulls things down"})
+
+    response = api_client.delete(
+        f"/cache/{urllib.parse.quote('What is the capital of France?', safe='')}"
+    )
+    assert response.status_code == 200
+    assert response.json() == {"message": "Deleted cache entry", "key": "What is the capital of France?"}
+
+    entries = api_client.get("/cache/entries").json()
+    assert entries["total"] == 1
+    assert entries["entries"][0]["prompt"] == "Explain gravity"
+
+    # The deleted prompt should no longer surface as a cache hit either -
+    # not just missing from the listing.
+    query_response = api_client.post("/query", json={"prompt": "What is the capital of France?"})
+    assert query_response.status_code == 202
+    assert query_response.json()["cached"] is False
+
+
+def test_delete_cache_entry_returns_404_for_missing_prompt(api_client):
+    response = api_client.delete("/cache/never seeded")
+    assert response.status_code == 404
+
+
 def test_rate_limit_blocks_requests_once_bucket_is_exhausted(api_client, monkeypatch):
     import app.main as main_module
 

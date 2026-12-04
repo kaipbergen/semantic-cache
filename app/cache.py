@@ -310,6 +310,22 @@ def _evict_oldest(count: int):
     for evicted_prompt in evicted:
         redis_client.delete(evicted_prompt)
 
+def forget_prompt(prompt: str) -> bool:
+    """Purge a single prompt entirely: its Redis entry, its FAISS vector, and
+    its prompt_store record. Unlike `_evict_oldest` (a known prefix range) or
+    `compact_index` (bulk, already-expired entries), this looks up one prompt
+    by value, since its position in `prompt_store` isn't known ahead of time.
+    Returns True if anything was deleted, False if the prompt wasn't cached."""
+    redis_deleted = bool(redis_client.delete(prompt))
+    try:
+        position = prompt_store.index(prompt)
+    except ValueError:
+        return redis_deleted
+    index.remove_ids(faiss.IDSelectorBatch(np.array([position], dtype=np.int64)))
+    del prompt_store[position]
+    _save_index(index, prompt_store)
+    return True
+
 def compact_index() -> int:
     """Drop entries whose Redis key has expired (TTL entry gone) from the
     index and prompt_store, keeping both in sync. Returns count removed."""
