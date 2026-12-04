@@ -1,5 +1,40 @@
 # Dev Log
 
+## 2026-12-04
+
+Picked up unchecked ROADMAP.md items with no blockers noted against them. Four commits:
+
+1. **fix**: `DELETE /cache/{prompt_hash}` only ever called `redis_client.delete()` - the prompt's
+   FAISS vector and `prompt_store` entry were left behind indefinitely, since
+   `COMPACTION_INTERVAL_SECONDS` defaults to 0 (background compaction off). A "deleted" prompt kept
+   showing up in `GET /cache/entries` and kept counting against `MAX_CACHE_SIZE` until someone ran
+   compaction manually - and no test covered this endpoint at all. Added `cache.forget_prompt()`
+   (same `remove_ids` approach as `compact_index`, keyed by prompt value via `prompt_store.index()`
+   instead of a batch of already-known positions) and wired the endpoint to it. This also closes the
+   ROADMAP.md "Forget prompt" stretch item.
+2. **feat**: `POST /cache/seed/batch` for bulk-loading many prompt/response pairs in one call,
+   mirroring `/query/batch`'s `MAX_BATCH_SIZE` cap but validating the whole batch up front so one bad
+   entry can't leave a partial write.
+3. **feat**: `POST /cache/entries/{prompt_hash}/ttl` to manually extend a specific entry's TTL,
+   independent of the existing sliding-TTL-on-hit refresh - useful for pinning a seeded answer to a
+   longer lifetime without needing traffic to refresh it. Reuses Redis `EXPIRE`'s return value as the
+   existence check.
+4. **docs**: README's "API Endpoints" table only ever listed 5 of the (now) 14 real routes -
+   rewritten against the actual route list in `app/main.py`. Added `docs/API_EXAMPLES.md` sections
+   for the two new endpoints and corrected its `DELETE /cache/{prompt_hash}` example now that it
+   actually purges the index entry too.
+
+Verified locally: full pytest suite (217 passed, 95% coverage) and `ruff check` after every commit.
+
+### Ideas for next time
+- `Per-namespace cache isolation` and `Adaptive threshold auto-tuning` are still blocked for the
+  reasons in ROADMAP.md's Day 6/8 notes - still true, still needs the prompt_store rework / a real
+  feedback signal respectively.
+- An architecture decision record for the two-stage retrieval design, or a benchmark reproduction
+  guide for `tests/benchmark.py`, are both still-open, small, self-contained docs items.
+- `"Forget prompt"` is done, but there's no bulk equivalent - a `DELETE /cache/entries/batch` (or
+  query-param form) accepting a list of prompts would pair naturally with today's `seed/batch`.
+
 ## 2026-11-27
 
 Started by checking actual CI history (`gh run list`) rather than just trusting the green-looking

@@ -135,10 +135,19 @@ Open `http://localhost:8000/docs` for Swagger UI.
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `POST` | `/query` | Semantic cache lookup + LLM fallback |
+| `POST` | `/query/batch` | Look up multiple prompts in one call |
+| `POST` | `/cache/seed` | Insert a prompt→response pair directly, bypassing Kafka |
+| `POST` | `/cache/seed/batch` | Bulk-insert many prompt→response pairs in one call |
+| `GET` | `/cache/entries` | Paginated list of cached prompts and their TTLs |
+| `GET` | `/cache/entries/{key}` | Full record (prompt, response, TTL) for one entry |
+| `POST` | `/cache/entries/{key}/ttl` | Manually extend a specific entry's TTL |
+| `DELETE` | `/cache` | Clear the entire cache |
+| `DELETE` | `/cache/{key}` | Delete one entry (Redis value + its FAISS vector) |
+| `GET` | `/status/{job_id}` | Poll result of a cache-miss job that timed out on `/query` |
 | `GET` | `/stats` | Hit rate, latency breakdown, cost savings, hourly trend |
-| `GET` | `/health` | Health check |
-| `DELETE` | `/cache` | Clear all cache |
-| `DELETE` | `/cache/{key}` | Delete specific entry |
+| `GET` | `/metrics` | Prometheus metrics |
+| `GET` | `/health` | Shallow health check |
+| `GET` | `/health/deep` | Deep health check (Redis, FAISS index, Kafka broker) |
 
 ### Example request
 

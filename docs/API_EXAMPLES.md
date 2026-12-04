@@ -86,6 +86,34 @@ response = client.post(
 assert response.status_code == 201
 ```
 
+## POST /cache/seed/batch
+
+Bulk variant of `/cache/seed` for loading many prompt/response pairs in one call (e.g. from a
+JSONL export). Validates every entry before writing any of them, so a single bad entry rejects
+the whole batch rather than leaving a partial write.
+
+```bash
+curl -X POST http://localhost:8000/cache/seed/batch \
+  -H "Content-Type: application/json" \
+  -d '{"entries": [
+    {"prompt": "What is the capital of France?", "response": "Paris"},
+    {"prompt": "Explain gravity", "response": "It pulls things down"}
+  ]}'
+```
+
+```python
+response = client.post(
+    "/cache/seed/batch",
+    json={
+        "entries": [
+            {"prompt": "What is the capital of France?", "response": "Paris"},
+            {"prompt": "Explain gravity", "response": "It pulls things down"},
+        ]
+    },
+)
+assert response.json()["count"] == 2
+```
+
 ## GET /cache/entries
 
 Lists cached prompts with pagination and each entry's remaining Redis TTL.
@@ -114,6 +142,29 @@ import urllib.parse
 prompt = "What is the capital of France?"
 response = client.get(f"/cache/entries/{urllib.parse.quote(prompt, safe='')}")
 print(response.json())
+```
+
+## POST /cache/entries/{prompt_hash}/ttl
+
+Manually sets a specific entry's remaining TTL, independent of the automatic sliding-TTL refresh
+that already happens on every cache hit - useful for pinning a known-good seeded answer to a
+longer lifetime without waiting for traffic to refresh it.
+
+```bash
+curl -X POST "http://localhost:8000/cache/entries/What%20is%20the%20capital%20of%20France%3F/ttl" \
+  -H "Content-Type: application/json" \
+  -d '{"ttl_seconds": 604800}'
+```
+
+```python
+import urllib.parse
+
+prompt = "What is the capital of France?"
+response = client.post(
+    f"/cache/entries/{urllib.parse.quote(prompt, safe='')}/ttl",
+    json={"ttl_seconds": 604800},
+)
+assert response.json()["ttl_seconds"] == 604800
 ```
 
 ## GET /status/{job_id}
@@ -173,7 +224,9 @@ curl -X DELETE http://localhost:8000/cache
 
 ## DELETE /cache/{prompt_hash}
 
-Deletes a single cache entry by its prompt key.
+Deletes a single cache entry by its prompt key - removes both the Redis value and the entry's
+FAISS vector, so it stops surfacing as a cache hit immediately rather than lingering until the
+next index compaction.
 
 ```bash
 curl -X DELETE "http://localhost:8000/cache/What%20is%20the%20capital%20of%20France%3F"
