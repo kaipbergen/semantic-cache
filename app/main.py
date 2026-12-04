@@ -543,6 +543,21 @@ def get_cache_entry(prompt_hash: str):
     }
 
 
+class TTLUpdateRequest(BaseModel):
+    ttl_seconds: int
+
+
+@app.post("/cache/entries/{prompt_hash}/ttl")
+def extend_cache_entry_ttl(prompt_hash: str, request: TTLUpdateRequest):
+    if request.ttl_seconds <= 0:
+        raise HTTPException(status_code=400, detail="ttl_seconds must be positive")
+    # redis-py's EXPIRE returns False (no-op) rather than raising when the key
+    # doesn't exist, which doubles as the existence check for free.
+    if not redis_client.expire(prompt_hash, request.ttl_seconds):
+        raise HTTPException(status_code=404, detail="Cache entry not found")
+    return {"message": "TTL updated", "prompt": prompt_hash, "ttl_seconds": request.ttl_seconds}
+
+
 @app.get("/status/{job_id}")
 def get_job_status(job_id: str):
     raw = redis_client.get(f"status:{job_id}")

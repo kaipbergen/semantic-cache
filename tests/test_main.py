@@ -175,6 +175,29 @@ def test_get_cache_entry_returns_404_for_missing_prompt(api_client):
     assert response.status_code == 404
 
 
+def test_extend_cache_entry_ttl_updates_expiration(api_client):
+    api_client.post("/cache/seed", json={"prompt": "ping", "response": "pong"})
+
+    response = api_client.post("/cache/entries/ping/ttl", json={"ttl_seconds": 999})
+    assert response.status_code == 200
+    assert response.json() == {"message": "TTL updated", "prompt": "ping", "ttl_seconds": 999}
+
+    entry = api_client.get("/cache/entries/ping").json()
+    assert entry["ttl_seconds"] == 999
+
+
+def test_extend_cache_entry_ttl_returns_404_for_missing_prompt(api_client):
+    response = api_client.post("/cache/entries/never seeded/ttl", json={"ttl_seconds": 999})
+    assert response.status_code == 404
+
+
+def test_extend_cache_entry_ttl_rejects_non_positive_value(api_client):
+    api_client.post("/cache/seed", json={"prompt": "ping", "response": "pong"})
+
+    response = api_client.post("/cache/entries/ping/ttl", json={"ttl_seconds": 0})
+    assert response.status_code == 400
+
+
 def test_delete_cache_entry_removes_it_from_listing_and_index(api_client, monkeypatch):
     import urllib.parse
 
