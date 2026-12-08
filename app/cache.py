@@ -1,9 +1,11 @@
 import gzip
 import json
+import math
 import os
 import pickle
 import re
 import time
+from collections import deque
 from datetime import datetime, timezone
 
 import faiss
@@ -25,6 +27,7 @@ CACHE_TTL_SHORT = int(os.getenv("CACHE_TTL_SHORT", 3600))
 CACHE_TTL_LONG = int(os.getenv("CACHE_TTL_LONG", 86400))
 MAX_CACHE_SIZE = int(os.getenv("MAX_CACHE_SIZE", 0))
 HOURLY_STATS_RETENTION_HOURS = int(os.getenv("HOURLY_STATS_RETENTION_HOURS", 24))
+LATENCY_SAMPLE_SIZE = int(os.getenv("LATENCY_SAMPLE_SIZE", 1000))
 COMPRESSION_THRESHOLD_BYTES = int(os.getenv("COMPRESSION_THRESHOLD_BYTES", 1024))
 INDEX_DIR = os.getenv("INDEX_DIR", "/app/faiss_index")
 INDEX_PATH = os.path.join(INDEX_DIR, "index.faiss")
@@ -55,6 +58,32 @@ stats = {
 # totals. Bounded to HOURLY_STATS_RETENTION_HOURS buckets - older ones are
 # dropped on write, same as the compact_index bound on prompt_store growth.
 hourly_stats: dict[int, dict] = {}
+
+# Bounded rolling samples of individual request latencies, kept alongside the
+# running sums in `stats` above so /stats can report percentiles (p50/p95/p99)
+# instead of only an average - a few very slow requests can hide behind a
+# fine-looking mean. Bounded to LATENCY_SAMPLE_SIZE most recent samples per
+# path (cache hit vs LLM miss) rather than storing unbounded history.
+cached_latency_samples: deque = deque(maxlen=LATENCY_SAMPLE_SIZE)
+llm_latency_samples: deque = deque(maxlen=LATENCY_SAMPLE_SIZE)
+
+def record_latency_sample(is_hit: bool, latency_ms: float):
+    (cached_latency_samples if is_hit else llm_latency_samples).append(latency_ms)
+
+def _percentile(sorted_samples: list[float], pct: float) -> float:
+    if not sorted_samples:
+        return 0.0
+    rank = math.ceil(pct / 100 * len(sorted_samples))
+    index = min(max(rank, 1), len(sorted_samples)) - 1
+    return sorted_samples[index]
+
+def _latency_percentiles(samples: deque) -> dict:
+    sorted_samples = sorted(samples)
+    return {
+        "p50_ms": round(_percentile(sorted_samples, 50), 1),
+        "p95_ms": round(_percentile(sorted_samples, 95), 1),
+        "p99_ms": round(_percentile(sorted_samples, 99), 1),
+    }
 
 def _current_hour_bucket() -> int:
     return int(time.time() // 3600)
@@ -385,5 +414,7 @@ def get_stats() -> dict:
         "index_vectors_bytes": index.ntotal * dimension * 4,
         "redis_key_count": redis_client.dbsize(),
         "category_counts": dict(stats["category_counts"]),
+        "cached_latency_percentiles": _latency_percentiles(cached_latency_samples),
+        "llm_latency_percentiles": _latency_percentiles(llm_latency_samples),
         "hourly": _hourly_stats_snapshot(),
     }

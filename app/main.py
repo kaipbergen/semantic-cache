@@ -17,6 +17,7 @@ from app.cache import (
     compact_index,
     forget_prompt,
     get_stats,
+    record_latency_sample,
     redis_client,
     search_cache,
     stats,
@@ -345,6 +346,7 @@ async def query(
     if cached_response:
         latency = (time.time() - start) * 1000
         stats["total_cached_latency_ms"] += latency
+        record_latency_sample(is_hit=True, latency_ms=latency)
         REQUEST_LATENCY_SECONDS.labels(cache_hit="true").observe(latency / 1000)
         return PromptResponse(
             response=cached_response,
@@ -406,6 +408,7 @@ async def query(
 
     latency = (time.time() - start) * 1000
     stats["total_llm_latency_ms"] += latency
+    record_latency_sample(is_hit=False, latency_ms=latency)
     REQUEST_LATENCY_SECONDS.labels(cache_hit="false").observe(latency / 1000)
     if latency > SLOW_QUERY_THRESHOLD_MS:
         logger.warning(
