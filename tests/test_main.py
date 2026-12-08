@@ -772,6 +772,14 @@ def test_stats_includes_hourly_rollup(api_client):
     assert all({"hour", "requests", "cache_hits", "cache_misses"} <= h.keys() for h in hourly)
 
 
+def test_stats_includes_latency_percentiles(api_client):
+    response = api_client.get("/stats")
+    assert response.status_code == 200
+    body = response.json()
+    for key in ("cached_latency_percentiles", "llm_latency_percentiles"):
+        assert body[key].keys() == {"p50_ms", "p95_ms", "p99_ms"}
+
+
 def test_stats_reports_none_consumer_lag_when_kafka_call_fails(api_client, monkeypatch):
     import app.main as main_module
 

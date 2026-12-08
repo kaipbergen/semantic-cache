@@ -256,6 +256,43 @@ def test_get_stats_reports_zero_index_bytes_when_empty(isolated_cache):
     assert stats["index_vectors_bytes"] == 0
 
 
+def test_latency_percentiles_default_to_zero_when_no_samples(isolated_cache):
+    stats = cache.get_stats()
+    assert stats["cached_latency_percentiles"] == {"p50_ms": 0.0, "p95_ms": 0.0, "p99_ms": 0.0}
+    assert stats["llm_latency_percentiles"] == {"p50_ms": 0.0, "p95_ms": 0.0, "p99_ms": 0.0}
+
+
+def test_get_stats_reports_cached_latency_percentiles(isolated_cache):
+    for ms in range(1, 101):
+        cache.record_latency_sample(is_hit=True, latency_ms=float(ms))
+
+    stats = cache.get_stats()
+
+    assert stats["cached_latency_percentiles"] == {"p50_ms": 50.0, "p95_ms": 95.0, "p99_ms": 99.0}
+    assert stats["llm_latency_percentiles"] == {"p50_ms": 0.0, "p95_ms": 0.0, "p99_ms": 0.0}
+
+
+def test_get_stats_reports_llm_latency_percentiles(isolated_cache):
+    for ms in range(1, 101):
+        cache.record_latency_sample(is_hit=False, latency_ms=float(ms))
+
+    stats = cache.get_stats()
+
+    assert stats["llm_latency_percentiles"] == {"p50_ms": 50.0, "p95_ms": 95.0, "p99_ms": 99.0}
+    assert stats["cached_latency_percentiles"] == {"p50_ms": 0.0, "p95_ms": 0.0, "p99_ms": 0.0}
+
+
+def test_latency_samples_are_bounded_to_sample_size(isolated_cache, monkeypatch):
+    from collections import deque
+
+    monkeypatch.setattr(cache, "cached_latency_samples", deque(maxlen=5))
+
+    for ms in range(10):
+        cache.record_latency_sample(is_hit=True, latency_ms=float(ms))
+
+    assert list(cache.cached_latency_samples) == [5.0, 6.0, 7.0, 8.0, 9.0]
+
+
 def test_get_stats_reports_redis_key_count(isolated_cache):
     cache.store_cache("What is the capital of France?", "Paris")
     cache.store_cache("Who invented the telephone?", "Alexander Graham Bell")

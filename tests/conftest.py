@@ -3,6 +3,7 @@ import os
 import sys
 import tempfile
 import types
+from collections import deque
 
 import numpy as np
 import pytest
@@ -112,6 +113,8 @@ def isolated_cache(monkeypatch):
     monkeypatch.setattr(cache_module, "prompt_store", [])
     monkeypatch.setattr(cache_module, "_save_index", lambda idx, store: None)
     monkeypatch.setattr(cache_module, "hourly_stats", {})
+    monkeypatch.setattr(cache_module, "cached_latency_samples", deque(maxlen=cache_module.LATENCY_SAMPLE_SIZE))
+    monkeypatch.setattr(cache_module, "llm_latency_samples", deque(maxlen=cache_module.LATENCY_SAMPLE_SIZE))
     monkeypatch.setattr(
         cache_module,
         "stats",
