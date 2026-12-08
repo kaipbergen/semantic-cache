@@ -112,7 +112,13 @@ volumes:
 dashboard can chart hit-rate trend over time instead of only the cumulative totals already in the
 rest of the response.
 
-### 7️⃣ Error Tracking
+### 7️⃣ Latency Percentiles
+`/stats` reports `cached_latency_percentiles` and `llm_latency_percentiles` (`p50_ms`, `p95_ms`,
+`p99_ms`), each computed from the most recent `LATENCY_SAMPLE_SIZE` (default 1000) requests on that
+path. Averages hide tail latency - a handful of slow outliers can sit behind a perfectly reasonable
+`avg_cached_latency_ms`; percentiles surface them.
+
+### 8️⃣ Error Tracking
 Setting `SENTRY_DSN` enables [Sentry](https://sentry.io) error tracking via its Starlette/FastAPI
 auto-integration - unset (the default) and it's entirely disabled, no behavior change, no network
 calls. `SENTRY_TRACES_SAMPLE_RATE` (default `0.0`) controls what fraction of requests also get
@@ -144,7 +150,7 @@ Open `http://localhost:8000/docs` for Swagger UI.
 | `DELETE` | `/cache` | Clear the entire cache |
 | `DELETE` | `/cache/{key}` | Delete one entry (Redis value + its FAISS vector) |
 | `GET` | `/status/{job_id}` | Poll result of a cache-miss job that timed out on `/query` |
-| `GET` | `/stats` | Hit rate, latency breakdown, cost savings, hourly trend |
+| `GET` | `/stats` | Hit rate, latency breakdown + percentiles, cost savings, hourly trend |
 | `GET` | `/metrics` | Prometheus metrics |
 | `GET` | `/health` | Shallow health check |
 | `GET` | `/health/deep` | Deep health check (Redis, FAISS index, Kafka broker) |

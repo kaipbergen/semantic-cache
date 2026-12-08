@@ -133,7 +133,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [ ] Multi-tenant API keys with per-key rate limits, distinct from the global API_KEY
 - [ ] Async webhook callback option as an alternative to polling /status/{job_id}
 - [ ] Configurable eviction policy choice (LRU vs LFU) instead of LRU-only
-- [ ] /stats latency histograms (p50/p95/p99) instead of only averages
+- [x] /stats latency histograms (p50/p95/p99) instead of only averages (Day 19, 2026-12-08)
 - [ ] OpenTelemetry tracing spans across API → Kafka → worker → LLM call
 - [ ] Chaos test: simulate a Redis connection drop mid-request, verify graceful fallback
 - [ ] Property-based tests (hypothesis) for normalize_query and get_adaptive_threshold

@@ -1,5 +1,38 @@
 # Dev Log
 
+## 2026-12-08
+
+Picked up the next unchecked ROADMAP.md item: "`/stats` latency histograms (p50/p95/p99) instead of
+only averages". Three commits:
+
+1. **feat**: `/stats` now reports `cached_latency_percentiles` and `llm_latency_percentiles`
+   (`p50_ms`/`p95_ms`/`p99_ms`), computed from a bounded rolling window of the most recent
+   `LATENCY_SAMPLE_SIZE` (default 1000, env-configurable) request latencies per path. Averages
+   (`avg_cached_latency_ms`/`avg_llm_latency_ms`) hide tail latency - a few slow outliers can sit
+   behind a perfectly fine-looking mean - so this is additive, not a replacement. Samples live in
+   two module-level `deque`s in `app/cache.py` (`record_latency_sample`, called from the same two
+   spots in `app/main.py` that already update the running sums) and percentiles are computed
+   on-demand in `get_stats()` via a nearest-rank method, same spirit as the existing `hourly_stats`
+   rolling window.
+2. **test**: coverage for the new percentile math (empty-samples default, a clean 1-100 sample set
+   for both the cache-hit and LLM-miss paths, and that the rolling window actually bounds at
+   `LATENCY_SAMPLE_SIZE`), plus a `/stats` response-shape test and an `isolated_cache` fixture reset
+   so samples don't leak between tests the same way `stats`/`hourly_stats` are already reset.
+3. **docs**: documented the new fields and `LATENCY_SAMPLE_SIZE` in README and `.env.example`,
+   checked off the ROADMAP.md item.
+
+Verified locally: full pytest suite (222 passed, 95% coverage) and `ruff check` after every commit.
+
+### Ideas for next time
+- The Prometheus `/metrics` histogram (`semantic_cache_request_latency_seconds`) already has fixed
+  buckets that could estimate similar percentiles via `histogram_quantile()` in Grafana - the new
+  `/stats` fields are for callers that only ever hit the JSON API, not a replacement for that.
+- "Chaos test: simulate a Redis connection drop mid-request" is still open - the existing
+  fail-open tests cover `search_cache`/`store_cache` raising `RedisError` directly, but not a
+  drop that happens *between* the two Redis calls inside one `/query` request.
+- Property-based tests (hypothesis) for `normalize_query` and `get_adaptive_threshold` would need
+  adding `hypothesis` to `requirements-dev.txt` first - still unscoped.
+
 ## 2026-12-04
 
 Picked up unchecked ROADMAP.md items with no blockers noted against them. Four commits:
