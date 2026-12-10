@@ -136,7 +136,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [x] /stats latency histograms (p50/p95/p99) instead of only averages (Day 19, 2026-12-08)
 - [ ] OpenTelemetry tracing spans across API → Kafka → worker → LLM call
 - [ ] Chaos test: simulate a Redis connection drop mid-request, verify graceful fallback
-- [ ] Property-based tests (hypothesis) for normalize_query and get_adaptive_threshold
+- [x] Property-based tests (hypothesis) for normalize_query and get_adaptive_threshold (Day 20, 2026-12-10)
 - [ ] docker-compose profile for a full local end-to-end smoke test in CI
 - [ ] Automatic scheduled index backup (background task) instead of only the manual CLI script
 - [ ] Design doc for sharding the FAISS index across multiple processes for horizontal scale

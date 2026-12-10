@@ -1,5 +1,37 @@
 # Dev Log
 
+## 2026-12-10
+
+Picked up the next unchecked ROADMAP.md item: "Property-based tests (hypothesis) for
+normalize_query and get_adaptive_threshold". One commit:
+
+1. **test**: added `tests/test_cache_properties.py` with hypothesis-driven property tests for
+   `normalize_query`, `get_prompt_category`/`get_adaptive_threshold`, and `get_ttl`. The existing
+   tests in `test_cache.py` are example-based (specific input -> specific output); these instead
+   assert invariants that must hold across hundreds of generated inputs: `normalize_query` is
+   idempotent, never leaves uppercase ASCII or doubled/edge whitespace, and only ever outputs
+   `\w`-tokens separated by single spaces; `get_adaptive_threshold` is deterministic and always
+   returns one of the three known category thresholds; and - the one that actually exercises real
+   control flow rather than just output shape - a factual-pattern substring (e.g. "capital",
+   "how many") embedded anywhere in arbitrary surrounding ASCII noise always wins category
+   classification, matching the code's first-match-wins `if`/`return` chain, case-insensitively.
+   Added `hypothesis` to `requirements-dev.txt`. Ran the full suite (`pytest`, 231 passed) and
+   `ruff check .` locally before committing - no regressions, nothing pre-existing was violating
+   these invariants.
+
+### Ideas for next time
+- `get_ttl`'s keyword list (`explain`, `describe`, `what is`, `how does`, `tell me about`) and
+  `get_prompt_category`'s pattern lists are intentionally separate concerns (TTL duration vs.
+  similarity threshold) but drifted slightly out of sync (e.g. `what is` grants long TTL but
+  `what are` doesn't, despite both being "definition" category) - worth a deliberate look at
+  whether that's still intended or just drift, as its own scoped item.
+- "Architecture decision record for the two-stage retrieval design choice" and "Benchmark
+  reproduction guide explaining tests/benchmark.py" are still open, small, self-contained docs
+  items.
+- "Configurable eviction policy choice (LRU vs LFU)" is listed as a stretch item but conflicts with
+  the FIFO positional invariant `_evict_oldest`/`compact_index` rely on (same blocker noted for
+  IndexIVFFlat migration) - would need that reworked first to land safely.
+
 ## 2026-12-08
 
 Picked up the next unchecked ROADMAP.md item: "`/stats` latency histograms (p50/p95/p99) instead of
